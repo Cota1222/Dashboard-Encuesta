@@ -188,13 +188,66 @@ button {
     font-weight: 500;
 }
 
+
 .status-indicator {
     width: 8px;
     height: 8px;
     border-radius: 50%;
+    flex-shrink: 0;
+    background: #FBBF24;
+    box-shadow: 0 0 8px rgba(251, 191, 36, 0.7);
+    transition: background 0.3s ease, box-shadow 0.3s ease;
+}
+
+/* Conectado */
+.header-status.conectado .status-indicator {
     background: #86EFAC;
     box-shadow: 0 0 8px rgba(134, 239, 172, 0.7);
 }
+
+
+/* Pulso de conexión en tiempo real */
+@keyframes pulso-tiempo-real {
+    0% {
+        box-shadow: 0 0 0 0 rgba(134, 239, 172, 0.7);
+        opacity: 1;
+    }
+
+    50% {
+        box-shadow: 0 0 0 5px rgba(134, 239, 172, 0);
+        opacity: 0.65;
+    }
+
+    100% {
+        box-shadow: 0 0 0 0 rgba(134, 239, 172, 0);
+        opacity: 1;
+    }
+}
+
+.header-status.conectado .status-indicator {
+    animation: pulso-tiempo-real 1.8s ease-in-out infinite;
+}
+
+/* Respetar preferencias de movimiento reducido */
+@media (prefers-reduced-motion: reduce) {
+    .header-status.conectado .status-indicator {
+        animation: none;
+    }
+}
+
+
+/* Reconectando */
+.header-status.reconectando .status-indicator {
+    background: #FBBF24;
+    box-shadow: 0 0 8px rgba(251, 191, 36, 0.7);
+}
+
+/* Desconectado */
+.header-status.desconectado .status-indicator {
+    background: #F87171;
+    box-shadow: 0 0 8px rgba(248, 113, 113, 0.7);
+}
+
 
 
 /* ======================================

@@ -39,7 +39,20 @@ const COLORES = {
 };
 
 const instanciasGraficos = {};
+// ======================================
+// CONTROL DE CARGA PROGRESIVA DE NUBES
+// ======================================
 
+let temporizadorNubesConceptos = null;
+let procesoNubesConceptos = 0;
+// Almacena la última versión procesada de cada nube.
+const firmasNubesProcesadas = {};
+// Control de animaciones: solo en la carga inicial.
+let animarGraficosDashboard = true;
+
+const reducirMovimiento = window.matchMedia(
+    "(prefers-reduced-motion: reduce)"
+).matches;
 // ======================================
 // CONFIGURACIÓN DE NUBES DE CONCEPTOS
 // ======================================
@@ -99,9 +112,20 @@ const GRUPOS_CONCEPTOS = [
 // ======================================
 
 function opcionesBase() {
+
+    const duracionAnimacion =
+        animarGraficosDashboard && !reducirMovimiento
+            ? 1500
+            : 0;
+
     return {
         responsive: true,
         maintainAspectRatio: false,
+
+        animation: {
+            duration: duracionAnimacion,
+            easing: "easeOutQuart"
+        },
 
         plugins: {
             legend: {
@@ -132,14 +156,32 @@ function crearGrafico(id, tipo, etiquetas, valores, opciones = {}) {
         return;
     }
 
-    if (instanciasGraficos[id]) {
-        instanciasGraficos[id].destroy();
-        delete instanciasGraficos[id];
+    const esCircular = ["doughnut", "pie"].includes(tipo);
+    const esBarra = tipo === "bar";
+    const esLinea = tipo === "line";
+
+    const configuracionBase = opcionesBase();
+    const esHorizontal = opciones.indexAxis === "y";
+
+    // Animaciones específicas por tipo de gráfico.
+    let animaciones = {};
+
+    if (esBarra) {
+
+        animaciones = esHorizontal
+            ? { x: { from: 0 } }
+            : { y: { from: 0 } };
+
+    } else if (esLinea) {
+
+        animaciones = {
+            y: { from: 0 }
+        };
     }
 
-    const esCircular = ["doughnut", "pie"].includes(tipo);
+    // Preparar configuración del gráfico.
+    const configuracion = {
 
-    instanciasGraficos[id] = new Chart(canvas, {
         type: tipo,
 
         data: {
@@ -157,17 +199,31 @@ function crearGrafico(id, tipo, etiquetas, valores, opciones = {}) {
                     : COLORES.morado,
 
                 borderWidth: esCircular ? 2 : 0,
-                borderRadius: tipo === "bar" ? 5 : 0,
+                borderRadius: esBarra ? 5 : 0,
                 maxBarThickness: 45
             }]
         },
 
         options: {
-            ...opcionesBase(),
+
+            ...configuracionBase,
             ...opciones,
 
+            animation: {
+                ...configuracionBase.animation,
+                ...opciones.animation,
+
+                animateRotate: esCircular,
+                animateScale: esCircular
+            },
+
+            animations: {
+                ...animaciones,
+                ...opciones.animations
+            },
+
             plugins: {
-                ...opcionesBase().plugins,
+                ...configuracionBase.plugins,
                 ...opciones.plugins
             },
 
@@ -193,30 +249,261 @@ function crearGrafico(id, tipo, etiquetas, valores, opciones = {}) {
                     grid: {
                         color: "#EAECEF"
                     }
-                }
+                },
+
+                ...opciones.scales
             }
         }
-    });
+    };
+
+    // ======================================
+    // ACTUALIZAR INSTANCIA EXISTENTE
+    // ======================================
+
+    const graficoExistente = instanciasGraficos[id];
+
+    if (
+        graficoExistente &&
+        graficoExistente.config.type === tipo
+    ) {
+
+        // Actualizar datos y configuración.
+        graficoExistente.data = configuracion.data;
+        graficoExistente.options = configuracion.options;
+
+        // Actualizar el gráfico sin reconstruirlo.
+        graficoExistente.update();
+
+        return;
+    }
+
+    // ======================================
+    // CREAR INSTANCIA NUEVA
+    // ======================================
+
+    if (graficoExistente) {
+        graficoExistente.destroy();
+        delete instanciasGraficos[id];
+    }
+
+    instanciasGraficos[id] = new Chart(
+        canvas,
+        configuracion
+    );
+}
+
+
+
+// ======================================
+// IDENTIFICAR DIMENSIÓN DE CADA GRÁFICO
+// ======================================
+
+function obtenerDimensionFiltroGrafico(id) {
+
+    const dimensiones = {
+        "grafico-edad": "edad",
+        "grafico-genero": "genero",
+        "grafico-sector": "sector",
+        "grafico-organizaciones": "organizaciones",
+        "grafico-pueblos": "puebloOriginario"
+    };
+
+    return dimensiones[id] || null;
+}
+
+
+// ======================================
+// COMPROBAR CATEGORÍA SELECCIONADA
+// ======================================
+
+function categoriaSeleccionadaEnGrafico(dimension, categoria) {
+
+    const filtros = filtrosDashboardActivos || {};
+
+    if (dimension === "organizaciones") {
+
+        return Array.isArray(filtros.organizaciones) &&
+            filtros.organizaciones.includes(categoria);
+
+    }
+
+    return String(filtros[dimension] ?? "") === categoria;
 }
 
 // ======================================
+// PALETAS ESTABLES POR GRÁFICO
+// ======================================
+
+const PALETAS_GRAFICOS = {
+
+    "grafico-genero": {
+        "Femenino": "#2E7D32",
+        "Masculino": "#7B2CBF"
+    },
+
+    "grafico-edad": {
+        "17 años o menos": "#7B2CBF",
+        "18 a 29 años": "#2E7D32",
+        "30 a 59 años": "#2196D2",
+        "60 años o más": "#F4A261"
+    },
+
+    "grafico-sector": {
+        "Lo Narváez": "#7B2CBF",
+        "Olmué centro": "#2E7D32",
+        "Granizo": "#2196D2",
+        "Lo Salas": "#F4A261",
+        "Otro sector": "#D95D5D"
+    },
+
+    "grafico-organizaciones": {
+        "No participo en organizaciones": "#9CA3AF",
+        "Junta de vecinos": "#7B2CBF",
+        "Comité de vivienda": "#2E7D32",
+        "Otro": "#F4A261",
+        "Club Deportivo": "#2196D2",
+        "Organización cultural": "#D95D5D"
+    },
+
+    "grafico-pueblos": {
+        "Sí": "#2E7D32",
+        "No": "#7B2CBF"
+    }
+
+};
+
+// ======================================
+// COLOR ESTABLE POR CATEGORÍA
+// ======================================
+
+function obtenerColorCategoria(id, categoria) {
+
+    const paleta = PALETAS_GRAFICOS[id] || {};
+
+    if (paleta[categoria]) {
+        return paleta[categoria];
+    }
+
+    // Color alternativo estable según el nombre de la categoría
+    const coloresAlternativos = COLORES.paleta;
+
+    let hash = 0;
+
+    for (let i = 0; i < categoria.length; i++) {
+        hash = (hash * 31 + categoria.charCodeAt(i)) | 0;
+    }
+
+    const indice = Math.abs(hash) % coloresAlternativos.length;
+
+    return coloresAlternativos[indice];
+}
+// ======================================
 // GRÁFICO DE DISTRIBUCIONES
+// CON FILTROS CRUZADOS
 // ======================================
 
 function crearGraficoDistribucion(id, distribucion) {
 
     const etiquetas = Object.keys(distribucion || {});
+    console.log(`[CATEGORÍAS ${id}]`, etiquetas);
     const valores = Object.values(distribucion || {});
 
+    const dimension = obtenerDimensionFiltroGrafico(id);
+
+    // Colores originales de cada categoría.
+    const colores = etiquetas.map(etiqueta =>
+    obtenerColorCategoria(id, etiqueta)
+);
+
+    // Configurar interacción mediante clic.
+    const opciones = {
+
+        cutout: "62%",
+
+        plugins: {
+
+            legend: {
+                position: "bottom"
+            },
+
+            tooltip: {
+                callbacks: {
+                    label: context =>
+                        `${context.label}: ${context.raw} respuestas`
+                }
+            }
+
+        },
+
+        onClick: (evento, elementos, grafico) => {
+
+            if (!dimension || !elementos.length) {
+                return;
+            }
+
+            const indice = elementos[0].index;
+            const categoria = grafico.data.labels[indice];
+
+            if (categoria === undefined) return;
+
+            actualizarFiltroDesdeGrafico(
+                dimension,
+                categoria
+            );
+
+        }
+
+    };
+
+    // Crear o actualizar utilizando la firma original.
     crearGrafico(
         id,
         "doughnut",
         etiquetas,
         valores,
-        {
-            cutout: "62%"
-        }
+        opciones
     );
+
+    // ======================================
+    // ACTUALIZAR COLORES DE SELECCIÓN
+    // ======================================
+
+    const grafico = instanciasGraficos[id];
+
+    if (!grafico) return;
+
+    const existeFiltroActivo =
+        dimension === "organizaciones"
+            ? Array.isArray(filtrosDashboardActivos?.organizaciones) &&
+              filtrosDashboardActivos.organizaciones.length > 0
+            : Boolean(filtrosDashboardActivos?.[dimension]);
+
+    if (existeFiltroActivo) {
+
+        grafico.data.datasets[0].backgroundColor =
+            etiquetas.map((etiqueta, indice) => {
+
+                const seleccionada =
+                    categoriaSeleccionadaEnGrafico(
+                        dimension,
+                        etiqueta
+                    );
+
+                return seleccionada
+                    ? colores[indice]
+                    : "#D9D9D9";
+
+            });
+
+    } else {
+
+        // Restaurar los colores originales si no hay filtro.
+        grafico.data.datasets[0].backgroundColor = colores;
+
+    }
+
+    // Actualizar colores sin volver a ejecutar animaciones.
+    grafico.update("none");
 }
 
 // ======================================
@@ -371,6 +658,96 @@ function crearEstructuraNubesConceptos() {
     });
 }
 
+
+// ======================================
+// COMPROBAR ESTRUCTURA DE LAS NUBES
+// ======================================
+
+function asegurarEstructuraNubesConceptos() {
+
+    const contenedor = document.getElementById("nubes-conceptos");
+
+    if (!contenedor) {
+        console.warn("No existe el contenedor de nubes de conceptos.");
+        return false;
+    }
+
+    // Comprobar que todos los paneles estén disponibles.
+    const estructuraCompleta = GRUPOS_CONCEPTOS.every(grupo =>
+        grupo.preguntas.every(pregunta => {
+
+            const panel = document.getElementById(
+                `panel-nube-${pregunta.id}`
+            );
+
+            return panel &&
+                panel.querySelector(".wordcloud-container");
+
+        })
+    );
+
+    // Si la estructura ya existe, no reconstruirla.
+    if (estructuraCompleta) {
+        return true;
+    }
+
+    console.warn(
+        "Estructura de nubes incompleta. Reconstruyendo..."
+    );
+
+    // Destruir las instancias anteriores de WordCloud.
+    GRUPOS_CONCEPTOS.forEach(grupo => {
+
+        grupo.preguntas.forEach(pregunta => {
+
+            const clave = `nube-${pregunta.id}`;
+
+            if (instanciasGraficos[clave]) {
+                instanciasGraficos[clave].destroy();
+                delete instanciasGraficos[clave];
+            }
+
+            delete firmasNubesProcesadas[pregunta.id];
+
+        });
+
+    });
+
+    crearEstructuraNubesConceptos();
+
+    return GRUPOS_CONCEPTOS.every(grupo =>
+        grupo.preguntas.every(pregunta =>
+            document.getElementById(`panel-nube-${pregunta.id}`)
+        )
+    );
+}
+
+
+// ======================================
+// GENERAR FIRMA DE UNA NUBE
+// ======================================
+
+function obtenerFirmaNube(conceptos) {
+
+    const datosValidos = Array.isArray(conceptos)
+        ? conceptos.filter(item =>
+            item &&
+            typeof item.palabra === "string" &&
+            item.palabra.trim() !== "" &&
+            Number.isFinite(Number(item.frecuencia)) &&
+            Number(item.frecuencia) > 0
+        )
+        : [];
+
+    return JSON.stringify(
+        datosValidos.map(item => [
+            item.palabra,
+            Number(item.frecuencia)
+        ])
+    );
+}
+
+
 // ======================================
 // MENSAJE PARA NUBES SIN DATOS
 // ======================================
@@ -405,9 +782,9 @@ function actualizarNubeConceptos(id, conceptos) {
     const contenedor = panel?.querySelector(".wordcloud-container");
 
     if (!contenedor) {
-        console.warn(`No existe el contenedor de la nube ${id}.`);
-        return;
-    }
+    console.warn(`No existe el contenedor de la nube ${id}.`);
+    return false;
+}
 
     const clave = `nube-${id}`;
 
@@ -432,12 +809,12 @@ function actualizarNubeConceptos(id, conceptos) {
         : [];
 
     if (datosValidos.length === 0) {
-        mostrarMensajeNube(
-            id,
-            "Todavía no hay conceptos disponibles para esta pregunta."
-        );
-        return;
-    }
+    mostrarMensajeNube(
+        id,
+        "Todavía no hay conceptos disponibles para esta pregunta."
+    );
+    return false;
+}
 
     const etiquetas = datosValidos.map(item => item.palabra);
     const valoresFrecuencia = datosValidos.map(
@@ -500,11 +877,10 @@ const frecuencias = valoresFrecuencia.map(frecuencia => {
     rotationSteps: 1,
 
     autoGrow: {
-        maxTries: 100,
-        scalingFactor: 1.01
-    },
-
-    fit: true
+    maxTries: 3,
+    scalingFactor: 1.2
+},
+fit: true
 }]
             },
 
@@ -526,7 +902,7 @@ const frecuencias = valoresFrecuencia.map(frecuencia => {
                 }
             }
         });
-
+return true;
     } catch (error) {
 
         console.error(
@@ -547,7 +923,18 @@ const frecuencias = valoresFrecuencia.map(frecuencia => {
 
 function actualizarNubesConceptos(datos) {
 
+    const inicioTotal = performance.now();
+
+    // Medir creación de estructura.
+    let inicio = performance.now();
+
     crearEstructuraNubesConceptos();
+
+    console.log(
+        "[RENDIMIENTO] Estructura de nubes:",
+        (performance.now() - inicio).toFixed(2),
+        "ms"
+    );
 
     if (!datos || !datos.conceptos) {
 
@@ -565,20 +952,235 @@ function actualizarNubesConceptos(datos) {
         return;
     }
 
+    // Medir individualmente cada nube.
     GRUPOS_CONCEPTOS.forEach(grupo => {
 
         grupo.preguntas.forEach(pregunta => {
 
             const conceptos = datos.conceptos[pregunta.id] || [];
 
+            inicio = performance.now();
+
             actualizarNubeConceptos(
                 pregunta.id,
                 conceptos
             );
+
+            console.log(
+                `[RENDIMIENTO] Nube ${pregunta.id}:`,
+                (performance.now() - inicio).toFixed(2),
+                "ms | Conceptos:",
+                conceptos.length
+            );
         });
     });
 
+    console.log(
+        "[RENDIMIENTO] TOTAL NUBES:",
+        (performance.now() - inicioTotal).toFixed(2),
+        "ms"
+    );
+
     console.log("Nubes de conceptos actualizadas.");
+}
+
+// ======================================
+// ACTUALIZAR NUBES SELECTIVAMENTE
+// ======================================
+
+function actualizarNubesConceptosProgresivo(datos) {
+
+    // Cancelar cualquier proceso anterior.
+    if (temporizadorNubesConceptos !== null) {
+        clearTimeout(temporizadorNubesConceptos);
+        temporizadorNubesConceptos = null;
+    }
+
+    // Identificar el proceso actual.
+    const procesoActual = ++procesoNubesConceptos;
+
+    const inicioTotal = performance.now();
+
+    // Comprobar que la estructura HTML exista.
+    if (!asegurarEstructuraNubesConceptos()) {
+        return;
+    }
+
+    // ======================================
+    // VALIDAR DATOS
+    // ======================================
+
+    if (!datos || !datos.conceptos) {
+
+        console.warn("No se recibieron datos de conceptos.");
+
+        GRUPOS_CONCEPTOS.forEach(grupo => {
+
+            grupo.preguntas.forEach(pregunta => {
+
+                if (
+                    firmasNubesProcesadas[pregunta.id] !==
+                    "__SIN_DATOS__"
+                ) {
+
+                    mostrarMensajeNube(
+                        pregunta.id,
+                        "No hay datos disponibles."
+                    );
+
+                    firmasNubesProcesadas[pregunta.id] =
+                        "__SIN_DATOS__";
+
+                }
+
+            });
+
+        });
+
+        return;
+    }
+
+    // ======================================
+    // IDENTIFICAR NUBES MODIFICADAS
+    // ======================================
+
+    const colaNubes = [];
+
+    GRUPOS_CONCEPTOS.forEach(grupo => {
+
+        grupo.preguntas.forEach(pregunta => {
+
+            const conceptos =
+                datos.conceptos[pregunta.id] || [];
+
+            const firmaNueva = obtenerFirmaNube(conceptos);
+
+            const firmaAnterior =
+                firmasNubesProcesadas[pregunta.id];
+
+            // Incluir solamente las nubes modificadas.
+            if (firmaNueva !== firmaAnterior) {
+
+                colaNubes.push({
+                    id: pregunta.id,
+                    conceptos: conceptos,
+                    firma: firmaNueva
+                });
+
+            }
+
+        });
+
+    });
+
+    // ======================================
+    // NO HAY CAMBIOS
+    // ======================================
+
+    if (colaNubes.length === 0) {
+
+        console.log(
+            "[RENDIMIENTO] No hay nubes que necesiten actualización."
+        );
+
+        console.log(
+            "[RENDIMIENTO] Se conservaron las 20 nubes existentes."
+        );
+
+        return;
+    }
+
+    console.log(
+        `[RENDIMIENTO] Nubes modificadas: ${colaNubes.length} de 20.`
+    );
+
+    let indiceActual = 0;
+
+    // ======================================
+    // PROCESAR COLA DE ACTUALIZACIONES
+    // ======================================
+
+    function procesarSiguienteNube() {
+
+        // Comprobar que el proceso siga vigente.
+        if (procesoActual !== procesoNubesConceptos) {
+            return;
+        }
+
+        // Comprobar si terminamos.
+        if (indiceActual >= colaNubes.length) {
+
+            temporizadorNubesConceptos = null;
+
+            console.log(
+                "[RENDIMIENTO] Actualización selectiva:",
+                ((performance.now() - inicioTotal) / 1000).toFixed(2),
+                "segundos"
+            );
+
+            console.log(
+                "Nubes de conceptos actualizadas correctamente."
+            );
+
+            return;
+        }
+
+        const nube = colaNubes[indiceActual];
+
+        const inicio = performance.now();
+
+        // Actualizar solamente esta nube.
+        const actualizacionCorrecta =
+            actualizarNubeConceptos(
+                nube.id,
+                nube.conceptos
+            );
+
+        // Guardar la firma solamente si se actualizó correctamente.
+        if (actualizacionCorrecta) {
+
+            firmasNubesProcesadas[nube.id] =
+                nube.firma;
+
+        }
+
+        console.log(
+            `[RENDIMIENTO] Nube ${nube.id}:`,
+            (performance.now() - inicio).toFixed(2),
+            "ms | Conceptos:",
+            nube.conceptos.length,
+            actualizacionCorrecta
+                ? "| Actualizada"
+                : "| Error"
+        );
+
+        indiceActual++;
+
+        // Dar tiempo al navegador antes de procesar la siguiente.
+        temporizadorNubesConceptos = setTimeout(
+            procesarSiguienteNube,
+            80
+        );
+    }
+
+    // ======================================
+    // INICIAR PROCESAMIENTO
+    // ======================================
+
+    console.log(
+        "[RENDIMIENTO] Iniciando procesamiento selectivo."
+    );
+
+    // Esperar las animaciones solamente en la carga inicial.
+    const retrasoInicial =
+        animarGraficosDashboard && !reducirMovimiento
+            ? 1800
+            : 0;
+
+    temporizadorNubesConceptos = setTimeout(
+        procesarSiguienteNube,
+        retrasoInicial
+    );
 }
 
 // ======================================
@@ -586,6 +1188,21 @@ function actualizarNubesConceptos(datos) {
 // ======================================
 
 function actualizarGraficosDashboard(datos) {
+
+    const inicioTotal = performance.now();
+
+    function medirTiempo(nombre, funcion) {
+
+        const inicio = performance.now();
+
+        funcion();
+
+        console.log(
+            `[RENDIMIENTO] ${nombre}:`,
+            (performance.now() - inicio).toFixed(2),
+            "ms"
+        );
+    }
 
     if (typeof Chart === "undefined") {
         console.error("Chart.js no está cargado.");
@@ -608,40 +1225,84 @@ function actualizarGraficosDashboard(datos) {
         propuestas: datos.propuestas
     });
 
-    actualizarGraficoActividad(
-        datos.actividadSemanal || []
-    );
+    // ACTIVIDAD
+    medirTiempo("Gráfico actividad", () => {
 
-    crearGraficoDistribucion(
-        "grafico-edad",
-        datos.caracterizacion?.rangoEtario || {}
-    );
+        actualizarGraficoActividad(
+            datos.actividadSemanal || []
+        );
 
-    crearGraficoDistribucion(
-        "grafico-genero",
-        datos.caracterizacion?.genero || {}
-    );
+    });
 
-    crearGraficoDistribucion(
-        "grafico-sector",
-        datos.caracterizacion?.sector || {}
-    );
+    // CARACTERIZACIÓN
+    medirTiempo("Gráfico edad", () => {
 
-    crearGraficoDistribucion(
-        "grafico-organizaciones",
-        datos.caracterizacion?.organizaciones || {}
-    );
+        crearGraficoDistribucion(
+            "grafico-edad",
+            datos.caracterizacion?.rangoEtario || {}
+        );
 
-    crearGraficoDistribucion(
-        "grafico-pueblos",
-        datos.caracterizacion?.pertenenciaPuebloOriginario || {}
-    );
+    });
 
-    actualizarGraficoPropuestas(
-        datos.propuestas || []
-    );
+    medirTiempo("Gráfico género", () => {
 
-    actualizarNubesConceptos(datos);
+        crearGraficoDistribucion(
+            "grafico-genero",
+            datos.caracterizacion?.genero || {}
+        );
+
+    });
+
+    medirTiempo("Gráfico sector", () => {
+
+        crearGraficoDistribucion(
+            "grafico-sector",
+            datos.caracterizacion?.sector || {}
+        );
+
+    });
+
+    medirTiempo("Gráfico organizaciones", () => {
+
+        crearGraficoDistribucion(
+            "grafico-organizaciones",
+            datos.caracterizacion?.organizaciones || {}
+        );
+
+    });
+
+    medirTiempo("Gráfico pueblos", () => {
+
+        crearGraficoDistribucion(
+            "grafico-pueblos",
+            datos.caracterizacion?.pertenenciaPuebloOriginario || {}
+        );
+
+    });
+
+    // PROPUESTAS
+    medirTiempo("Gráfico propuestas", () => {
+
+        actualizarGraficoPropuestas(
+            datos.propuestas || []
+        );
+
+    });
+
+    // NUBES DE CONCEPTOS
+console.log(
+    "[RENDIMIENTO] Iniciando carga progresiva de nubes."
+);
+
+actualizarNubesConceptosProgresivo(datos);
+
+    animarGraficosDashboard = false;
+
+    console.log(
+        "[RENDIMIENTO] TOTAL GRÁFICOS:",
+        (performance.now() - inicioTotal).toFixed(2),
+        "ms"
+    );
 
     console.log("Gráficos del dashboard actualizados.");
 }
