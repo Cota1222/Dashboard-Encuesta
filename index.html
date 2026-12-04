@@ -17,6 +17,7 @@
     <!-- Librerías externas -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js" defer></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-chart-wordcloud@4.4.5/build/index.umd.min.js" defer></script>
 
     <!-- Scripts del proyecto -->
     <script src="js/config.js" defer></script>
@@ -416,6 +417,32 @@
 
             </section>
 
+            <!-- ==================================
+     NUBES DE CONCEPTOS
+=================================== -->
+
+<section class="dashboard-section">
+
+    <div class="section-title">
+        <div>
+            <span class="eyebrow">ANÁLISIS DE RESPUESTAS ABIERTAS</span>
+            <h2>Conceptos mencionados por la ciudadanía</h2>
+            <p>
+                Frecuencia de los principales conceptos presentes
+                en las respuestas de cada pregunta.
+            </p>
+        </div>
+    </div>
+
+    <div id="nubes-conceptos">
+
+        <p class="wordcloud-loading">
+            Cargando conceptos...
+        </p>
+
+    </div>
+
+</section>
 
             <!-- ==================================
                  PUEBLOS ORIGINARIOS

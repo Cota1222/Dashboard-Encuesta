@@ -773,3 +773,110 @@ select:focus-visible {
     }
 
 }
+
+
+/* ======================================
+   17. NUBES DE CONCEPTOS
+====================================== */
+
+#nubes-conceptos {
+    display: flex;
+    flex-direction: column;
+    gap: 32px;
+}
+
+.wordcloud-group {
+    min-width: 0;
+}
+
+.wordcloud-group-heading {
+    margin-bottom: 16px;
+}
+
+.wordcloud-group-heading h3 {
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--color-primary-dark);
+}
+
+.wordcloud-group-description {
+    margin-top: 4px;
+    font-size: 11px;
+    color: var(--color-text-secondary);
+}
+
+.wordcloud-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
+}
+
+.wordcloud-panel {
+    min-width: 0;
+    padding: 23px;
+
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-card);
+
+    box-shadow: var(--shadow-card);
+}
+
+.wordcloud-panel h4 {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--color-text);
+    margin-bottom: 5px;
+}
+
+.wordcloud-description {
+    font-size: 10px;
+    color: var(--color-text-secondary);
+    margin-bottom: 12px;
+}
+
+
+.wordcloud-container {
+    position: relative;
+    width: 100%;
+    height: 190px;
+    min-width: 0;
+}
+
+.wordcloud-container canvas {
+    display: block;
+    width: 100% !important;
+    height: 100% !important;
+}
+
+
+.wordcloud-empty,
+.wordcloud-loading {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    min-height: 200px;
+    padding: 24px;
+
+    color: var(--color-text-secondary);
+    font-size: 12px;
+    text-align: center;
+}
+
+@media (max-width: 650px) {
+
+    .wordcloud-grid {
+        grid-template-columns: 1fr;
+        gap: 14px;
+    }
+
+    .wordcloud-panel {
+        padding: 18px;
+    }
+
+    .wordcloud-container {
+        height: 300px;
+    }
+
+}
