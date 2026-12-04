@@ -1,0 +1,471 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Dashboard PLADECO Olmué 2027–2031</title>
+
+    <!-- Tipografía Montserrat -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <link rel="stylesheet" href="css/style.css">
+
+    <!-- Librerías externas -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js" defer></script>
+
+    <!-- Scripts del proyecto -->
+    <script src="js/config.js" defer></script>
+    <script src="js/database.js" defer></script>
+    <script src="js/dashboard.js" defer></script>
+    <script src="js/charts.js" defer></script>
+    <script src="js/filters.js" defer></script>
+</head>
+
+<body>
+
+    <div class="dashboard">
+
+        <!-- ==================================
+             ENCABEZADO
+        =================================== -->
+
+        <header class="dashboard-header">
+
+            <div class="header-content">
+                <div>
+                    <span class="eyebrow">MUNICIPALIDAD DE OLMUÉ</span>
+                    <h1>Participación ciudadana</h1>
+                    <p>Plan de Desarrollo Comunal 2027–2031</p>
+                </div>
+
+                <div class="header-status">
+                    <span class="status-indicator"></span>
+                    <span>Panel de seguimiento</span>
+                </div>
+            </div>
+
+        </header>
+
+
+        <!-- ==================================
+             CONTENIDO PRINCIPAL
+        =================================== -->
+
+        <main class="dashboard-main">
+
+            <!-- INTRODUCCIÓN -->
+
+            <section class="section-heading">
+                <div>
+                    <span class="eyebrow">RESUMEN GENERAL</span>
+                    <h2>Resultados de la participación</h2>
+                    <p>
+                        Seguimiento y análisis de las respuestas
+                        recibidas en la encuesta comunal.
+                    </p>
+                </div>
+
+                <div class="update-info">
+                    <span>Última actualización</span>
+                    <strong id="ultima-actualizacion">Pendiente</strong>
+                </div>
+            </section>
+
+
+            <!-- ==================================
+                 FILTROS GLOBALES
+            =================================== -->
+
+            <section class="dashboard-section filters-section">
+
+                <div class="section-title">
+                    <div>
+                        <span class="eyebrow">EXPLORAR RESULTADOS</span>
+                        <h2>Filtros de consulta</h2>
+                        <p>
+                            Selecciona los criterios que deseas analizar.
+                            Los resultados se actualizarán al aplicar los filtros.
+                        </p>
+                    </div>
+                </div>
+
+                <article class="panel filters-panel">
+
+                    <div class="filters-grid">
+
+                        <!-- Fecha de inicio -->
+                        <div class="filter-group">
+                            <label for="filtro-fecha-inicio">
+                                Fecha de inicio
+                            </label>
+                            <input
+                                type="date"
+                                id="filtro-fecha-inicio"
+                            >
+                        </div>
+
+                        <!-- Fecha de término -->
+                        <div class="filter-group">
+                            <label for="filtro-fecha-fin">
+                                Fecha de término
+                            </label>
+                            <input
+                                type="date"
+                                id="filtro-fecha-fin"
+                            >
+                        </div>
+
+                        <!-- Rango etario -->
+                        <div class="filter-group">
+                            <label for="filtro-edad">
+                                Rango etario
+                            </label>
+                            <select id="filtro-edad">
+                                <option value="">Todos los rangos</option>
+                                <option value="17 años o menos">17 años o menos</option>
+                                <option value="18 a 29 años">18 a 29 años</option>
+                                <option value="30 a 59 años">30 a 59 años</option>
+                                <option value="60 años o más">60 años o más</option>
+                            </select>
+                        </div>
+
+                        <!-- Género -->
+                        <div class="filter-group">
+                            <label for="filtro-genero">
+                                Género
+                            </label>
+                            <select id="filtro-genero">
+                                <option value="">Todos</option>
+                                <option value="Femenino">Femenino</option>
+                                <option value="Masculino">Masculino</option>
+                                <option value="Prefiero no decirlo">Prefiero no decirlo</option>
+                                <option value="Otro">Otro</option>
+                            </select>
+                        </div>
+
+                        <!-- Sector -->
+                        <div class="filter-group">
+                            <label for="filtro-sector">
+                                Sector de residencia
+                            </label>
+                            <select id="filtro-sector">
+                                <option value="">Todos los sectores</option>
+                                <option value="Olmué centro">Olmué centro</option>
+                                <option value="Granizo">Granizo</option>
+                                <option value="Lo Narváez">Lo Narváez</option>
+                                <option value="Pelumpén">Pelumpén</option>
+                                <option value="Cajón Grande">Cajón Grande</option>
+                                <option value="Quebrada Alvarado">Quebrada Alvarado</option>
+                                <option value="La Vega">La Vega</option>
+                                <option value="La Dormida">La Dormida</option>
+                                <option value="Cai-Cai">Cai-Cai</option>
+                                <option value="Lo Salas">Lo Salas</option>
+                                <option value="21 de Mayo">21 de Mayo</option>
+                                <option value="Las Cruces">Las Cruces</option>
+                                <option value="Otro sector">Otro sector</option>
+                                <option value="No resido en la comuna">No resido en la comuna</option>
+                            </select>
+                        </div>
+
+                        <!-- Pertenencia a pueblo originario -->
+                        <div class="filter-group">
+                            <label for="filtro-pueblo-originario">
+                                Pertenencia a pueblo originario
+                            </label>
+                            <select id="filtro-pueblo-originario">
+                                <option value="">Todas las respuestas</option>
+                                <option value="Sí">Sí</option>
+                                <option value="No">No</option>
+                            </select>
+                        </div>
+
+                        <!-- Organizaciones -->
+                        <div class="filter-group filter-group-wide">
+                            <label for="filtro-organizaciones">
+                                Participación en organizaciones
+                            </label>
+
+                            <select
+                                id="filtro-organizaciones"
+                                multiple
+                                size="5"
+                            >
+                                <option value="Junta de vecinos">Junta de vecinos</option>
+                                <option value="SSR / APR">SSR / APR</option>
+                                <option value="Organización deportiva">Organización deportiva</option>
+                                <option value="Organización cultural">Organización cultural</option>
+                                <option value="Organización de personas mayores">Organización de personas mayores</option>
+                                <option value="Comité de vivienda">Comité de vivienda</option>
+                                <option value="Club Deportivo">Club Deportivo</option>
+                                <option value="No participo en organizaciones">No participo en organizaciones</option>
+                                <option value="Otro">Otro</option>
+                            </select>
+
+                            <small>
+                                Puedes seleccionar varias opciones manteniendo presionada
+                                la tecla Ctrl (Windows) o Cmd (Mac).
+                            </small>
+                        </div>
+
+                    </div>
+
+                    <!-- Acciones -->
+                    <div class="filters-actions">
+
+                        <button
+                            type="button"
+                            id="btn-aplicar-filtros"
+                        >
+                            Aplicar filtros
+                        </button>
+
+                        <button
+                            type="button"
+                            id="btn-limpiar-filtros"
+                        >
+                            Limpiar filtros
+                        </button>
+
+                    </div>
+
+                    <p
+                        id="estado-filtros"
+                        class="filters-status"
+                        aria-live="polite"
+                    >
+                        Mostrando resultados generales.
+                    </p>
+
+                </article>
+
+            </section>
+
+
+            <!-- ==================================
+                 INDICADORES PRINCIPALES
+            =================================== -->
+
+            <section class="kpi-grid">
+
+                <article class="kpi-card">
+                    <span class="kpi-label">Respuestas recibidas</span>
+                    <strong class="kpi-value" id="total-respuestas">—</strong>
+                    <span class="kpi-description">
+                        Total de formularios registrados
+                    </span>
+                </article>
+
+                <article class="kpi-card">
+                    <span class="kpi-label">Primera respuesta</span>
+                    <strong class="kpi-date" id="primera-respuesta">—</strong>
+                    <span class="kpi-description">
+                        Inicio del registro
+                    </span>
+                </article>
+
+                <article class="kpi-card">
+                    <span class="kpi-label">Última respuesta</span>
+                    <strong class="kpi-date" id="ultima-respuesta">—</strong>
+                    <span class="kpi-description">
+                        Registro más reciente
+                    </span>
+                </article>
+
+            </section>
+
+
+            <!-- ==================================
+                 ACTIVIDAD
+            =================================== -->
+
+            <section class="dashboard-section">
+
+                <div class="section-title">
+                    <div>
+                        <span class="eyebrow">EVOLUCIÓN TEMPORAL</span>
+                        <h2>Actividad de participación</h2>
+                    </div>
+                </div>
+
+                <article class="panel">
+                    <div class="panel-heading">
+                        <h3>Respuestas recibidas por semana</h3>
+                    </div>
+
+                    <div class="chart-container">
+                        <canvas id="grafico-actividad"></canvas>
+                    </div>
+                </article>
+
+            </section>
+
+
+            <!-- ==================================
+                 CARACTERIZACIÓN
+            =================================== -->
+
+            <section class="dashboard-section">
+
+                <div class="section-title">
+                    <div>
+                        <span class="eyebrow">¿QUIÉNES PARTICIPAN?</span>
+                        <h2>Caracterización de participantes</h2>
+                    </div>
+                </div>
+
+                <div class="chart-grid">
+
+                    <article class="panel">
+                        <h3>Distribución por rango etario</h3>
+                        <div class="chart-container chart-small">
+                            <canvas id="grafico-edad"></canvas>
+                        </div>
+                    </article>
+
+                    <article class="panel">
+                        <h3>Distribución por género</h3>
+                        <div class="chart-container chart-small">
+                            <canvas id="grafico-genero"></canvas>
+                        </div>
+                    </article>
+
+                    <article class="panel">
+                        <h3>Participación por sector</h3>
+                        <div class="chart-container chart-small">
+                            <canvas id="grafico-sector"></canvas>
+                        </div>
+                    </article>
+
+                    <article class="panel">
+                        <h3>Participación en organizaciones</h3>
+                        <div class="chart-container chart-small">
+                            <canvas id="grafico-organizaciones"></canvas>
+                        </div>
+                    </article>
+
+                </div>
+
+            </section>
+
+
+            <!-- ==================================
+                 DIAGNÓSTICO COMUNAL
+            =================================== -->
+
+            <section class="dashboard-section">
+
+                <div class="section-title">
+                    <div>
+                        <span class="eyebrow">PERCEPCIÓN CIUDADANA</span>
+                        <h2>Diagnóstico comunal</h2>
+                    </div>
+                </div>
+
+                <div class="chart-grid">
+
+                    <article class="panel">
+                        <h3>Fortalezas de Olmué</h3>
+                        <strong class="panel-number" id="total-fortalezas">—</strong>
+                        <p>Respuestas recibidas</p>
+                    </article>
+
+                    <article class="panel">
+                        <h3>Problemas y desafíos</h3>
+                        <strong class="panel-number" id="total-desafios">—</strong>
+                        <p>Respuestas recibidas</p>
+                    </article>
+
+                    <article class="panel">
+                        <h3>Visión futura al 2031</h3>
+                        <strong class="panel-number" id="total-vision">—</strong>
+                        <p>Respuestas recibidas</p>
+                    </article>
+
+                </div>
+
+            </section>
+
+
+            <!-- ==================================
+                 PROPUESTAS CIUDADANAS
+            =================================== -->
+
+            <section class="dashboard-section">
+
+                <div class="section-title">
+                    <div>
+                        <span class="eyebrow">INICIATIVAS CIUDADANAS</span>
+                        <h2>Propuestas por temática</h2>
+                        <p>
+                            Distribución de respuestas en las
+                            distintas áreas de desarrollo comunal.
+                        </p>
+                    </div>
+                </div>
+
+                <article class="panel">
+                    <div class="chart-container">
+                        <canvas id="grafico-propuestas"></canvas>
+                    </div>
+                </article>
+
+            </section>
+
+
+            <!-- ==================================
+                 PUEBLOS ORIGINARIOS
+            =================================== -->
+
+            <section class="dashboard-section">
+
+                <div class="section-title">
+                    <div>
+                        <span class="eyebrow">DIVERSIDAD CULTURAL</span>
+                        <h2>Pueblos originarios</h2>
+                    </div>
+                </div>
+
+                <div class="chart-grid">
+
+                    <article class="panel">
+                        <h3>Pertenencia declarada</h3>
+                        <div class="chart-container chart-small">
+                            <canvas id="grafico-pueblos"></canvas>
+                        </div>
+                    </article>
+
+                    <article class="panel">
+                        <h3>Iniciativas condicionales</h3>
+                        <div
+                            id="iniciativas-condicionales"
+                            class="conditional-summary"
+                        >
+                            <p>Esperando datos...</p>
+                        </div>
+                    </article>
+
+                </div>
+
+            </section>
+
+        </main>
+
+
+        <!-- ==================================
+             PIE DE PÁGINA
+        =================================== -->
+
+        <footer class="dashboard-footer">
+            <span>PLADECO OLMUÉ 2027–2031</span>
+            <span>Panel de seguimiento de participación ciudadana</span>
+        </footer>
+
+    </div>
+
+</body>
+</html>
